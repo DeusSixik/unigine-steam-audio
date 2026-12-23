@@ -182,6 +182,7 @@ struct Paths {
     std::vector<PathVolume> volumes;
     bool dirty = false;
     std::vector<IPLVector3> positions;
+    std::vector<float> radii;  // how far each probe works
     float bakeMilliseconds = 0.0f;
 
     std::atomic<float> lastMilliseconds{0.0f};
@@ -492,6 +493,13 @@ void mixPaths(Engine& e) {
     }
 }
 
+// Loud moments bend smoothly near the limit instead of being cut off with a crackle. Below 0.8 nothing changes.
+float limited(float x) {
+    constexpr float knee = 0.8f;
+    const float size = std::abs(x);
+    return size <= knee ? x : std::copysign(knee + (1.0f - knee) * std::tanh((size - knee) / (1.0f - knee)), x);
+}
+
 void mixBlock(Engine& e) {
     std::fill(e.block.begin(), e.block.end(), 0.0f);
     std::fill(e.reverb.in.begin(), e.reverb.in.end(), 0.0f);
@@ -507,7 +515,7 @@ void mixBlock(Engine& e) {
     mixPaths(e);
     mixReverb(e);
     const float master = e.masterVolume.load(std::memory_order_relaxed);
-    for (float& sample : e.block) sample = std::clamp(sample * master, -1.0f, 1.0f);
+    for (float& sample : e.block) sample = limited(sample * master);
 }
 
 // Steam Audio needs fixed-size blocks, the output may ask for any number of frames.
@@ -793,6 +801,7 @@ void bakePaths(Engine& e) {
         iplProbeBatchRelease(&paths.probes);
     }
     paths.positions.clear();
+    paths.radii.clear();
     paths.resultsReady = false;
 
     for (MeshSlot& slot : e.meshes)
@@ -807,7 +816,11 @@ void bakePaths(Engine& e) {
         IPLProbeGenerationParams params{IPL_PROBEGENERATIONTYPE_UNIFORMFLOOR, volume.spacing, volume.height, volume.box};
         iplProbeArrayGenerateProbes(probes, e.scene, &params);
         const int count = iplProbeArrayGetNumProbes(probes);
-        for (int i = 0; i < count; ++i) paths.positions.push_back(iplProbeArrayGetProbe(probes, i).center);
+        for (int i = 0; i < count; ++i) {
+            const IPLSphere probe = iplProbeArrayGetProbe(probes, i);
+            paths.positions.push_back(probe.center);
+            paths.radii.push_back(probe.radius);
+        }
         iplProbeBatchAddProbeArray(paths.probes, probes);
         iplProbeArrayRelease(&probes);
     }
@@ -868,7 +881,17 @@ void prepareReverb(Engine& e) {
     iplSimulatorSetSharedInputs(r.simulator, IPL_SIMULATIONFLAGS_REFLECTIONS, &shared);
 }
 
-// Gives the simulated sources to the nearest sounds, those that play first.
+bool nearProbe(const Paths& paths, IPLVector3 at) {
+    for (size_t i = 0; i < paths.positions.size(); ++i) {
+        const IPLVector3 p = paths.positions[i];
+        const float x = at.x - p.x, y = at.y - p.y, z = at.z - p.z;
+        if (x * x + y * y + z * z < paths.radii[i] * paths.radii[i]) return true;
+    }
+    return false;
+}
+
+// Gives the simulated sources to the nearest sounds, those that play first. Sounds without probes around are left out:
+// for them the simulator returns the way of another sound.
 void preparePaths(Engine& e) {
     Paths& paths = e.paths;
     struct Candidate {
@@ -876,14 +899,16 @@ void preparePaths(Engine& e) {
         float order;
     };
     std::vector<Candidate> candidates;
+    const bool inside = nearProbe(paths, e.listener.origin);
     for (Slot& slot : e.slots) {
+        if (!inside) break;
         Source* s = slot.source.get();
         if (!s || s->destroying || !s->occlusion || s->pathVolume <= 0.0f) continue;
         const bool playing = s->params.playing && s->finishedSerial.load(std::memory_order_acquire) != s->params.serial;
         const float x = s->position.x - e.listener.origin.x, y = s->position.y - e.listener.origin.y,
                     z = s->position.z - e.listener.origin.z;
         const float distance = std::sqrt(x * x + y * y + z * z);
-        if (distance < kPathRange) candidates.push_back({s, distance + (playing ? 0.0f : 1e6f)});
+        if (distance < kPathRange && nearProbe(paths, s->position)) candidates.push_back({s, distance + (playing ? 0.0f : 1e6f)});
     }
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.order < b.order; });
 
@@ -1093,6 +1118,9 @@ void ra_update() {
         IPLSimulationOutputs out{};
         iplSourceGetOutputs(s.sim, IPL_SIMULATIONFLAGS_DIRECT, &out);
         s.params.direct = out.direct;
+        // Steam Audio only limits 1/distance at minDistance; it has to be 1 there.
+        float& attenuation = s.params.direct.distanceAttenuation;
+        attenuation = std::min(attenuation * s.minDistance, 1.0f);
         // The physical loss makes a concrete house silent; a power keeps the order of the materials.
         for (float& band : s.params.direct.transmission) band = std::pow(band, e.wallMuffling);
         s.params.direct.transmissionType = IPL_TRANSMISSIONTYPE_FREQDEPENDENT;
@@ -1105,7 +1133,9 @@ void ra_update() {
         // The path fades in as the straight way closes, so that a sound is never heard twice.
         const bool path = e.paths.enabled && e.paths.probes && s.occlusion;
         params.path.gain *= path ? e.paths.volume * s.pathVolume * (1.0f - s.params.direct.occlusion) : 0.0f;
-        s.pathLoudness = params.path.gain * params.path.sh[0] * 3.5449077f;
+        const float loudness = params.path.sh[0] * 3.5449077f;
+        if (loudness > 0.0f) params.path.gain *= std::min(s.minDistance, 1.0f / loudness);
+        s.pathLoudness = params.path.gain * loudness;
         s.shared.publish(params);
     }
     e.paths.listener.publish(e.listener);

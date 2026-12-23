@@ -16,6 +16,7 @@ static class SelfTest
         if (part is null or "paths")
         {
             Audio.Init(Rate, Frame, useDevice: false);
+            MinDistances(new AudioClip(Path.Combine(sounds, "roar.wav")));
             Paths(new AudioClip(Path.Combine(sounds, "roar.wav")));
             Audio.Shutdown();
         }
@@ -107,7 +108,8 @@ static class SelfTest
         try
         {
             var tone = new AudioClip(path);
-            var s = new AudioSource { MinDistance = 3 };
+            // Quiet enough not to reach the limit even with the echo.
+            var s = new AudioSource { MinDistance = 3, Volume = 0.3f };
             s.Play(tone, loop: true);
             float previous = 0, jump = 0, peak = 0;
             for (int i = 0; i < 400; i++)
@@ -267,6 +269,62 @@ static class SelfTest
         return new AudioPathVolume(new(0, 0, -0.1f), x * 14, y * 10, new(0, 0, 3.1f), 1);
     }
 
+    // How much louder a sound becomes when only MinDistance changes.
+    static void MinDistances(AudioClip clip)
+    {
+        float Total(float distance, float min)
+        {
+            using var s = new AudioSource { Position = new(0, distance, 0), MinDistance = min };
+            s.Play(clip);
+            float total = Rms(Render(1.5f));
+            s.Dispose();
+            Render(0.05f);
+            return total;
+        }
+        float one = Total(20, 1);
+        float near = Db(Total(20, 5) / one), full = Db(Total(20, 40) / one);
+        Check("громкость: полная до 5 м, слышно с 20 м, дБ", MathF.Abs(near - Db(5)) < 0.2f, near);
+        Check("громкость: полная до 40 м, слышно с 20 м, дБ", MathF.Abs(full - Db(20)) < 0.2f, full);
+    }
+
+    // A sound outside the boxes must not get the way of another one.
+    static void ForeignPaths(AudioClip clip)
+    {
+        using var volume = TwoRoomsVolume();
+        using var before = new AudioSource { Position = new(50, 20, 0) };
+        using var inside = new AudioSource { Position = new(3, -3, 0) };
+        using var after = new AudioSource { Position = new(60, -30, 5) };
+        using var above = new AudioSource { Position = new(3, -3, 40) };
+        AudioSource[] all = [before, inside, after, above];
+        foreach (var s in all) s.Play(clip, true);
+        Render(0.5f);
+        float way = inside.PathLoudness;
+        Check("обход: звук в доме нашёл путь", way > 0.05f, way);
+        float Strangers() => MathF.Max(MathF.Max(before.PathLoudness, after.PathLoudness), above.PathLoudness);
+        Check("обход: звуки вне зоны не берут чужой путь", Strangers() == 0, Strangers());
+        // Silent sounds are searched for last, so the order changes.
+        inside.Stop();
+        Render(0.5f);
+        Check("обход: и когда звук в доме замолчал", Strangers() == 0, Strangers());
+        before.Stop();
+        after.Stop();
+        Render(0.5f);
+        Check("обход: и когда замолчали другие", Strangers() == 0, Strangers());
+        foreach (var s in all) s.Play(clip, true);
+
+        inside.MinDistance = 3;
+        Render(0.5f);
+        Check("обход: полная громкость до 3 м, раз", MathF.Abs(inside.PathLoudness / way - 3) < 0.1f, inside.PathLoudness / way);
+        inside.MinDistance = 1;
+
+        Audio.SetListener(new(40, 40, 0), Vector3.UnitX, Vector3.UnitZ);
+        Render(0.5f);
+        Check("обход: слушатель вне зоны", all.All(s => s.PathLoudness == 0), all.Max(s => s.PathLoudness));
+        Audio.SetListener(new(-3, -3, 0), Vector3.UnitX, Vector3.UnitZ);
+        Render(0.5f);
+        Check("обход: слушатель вернулся", MathF.Abs(inside.PathLoudness / way - 1) < 0.05f, inside.PathLoudness / way);
+    }
+
     static void Paths(AudioClip clip)
     {
         Vector3 ear = new(-3, -3, 0), other = new(3, -3, 0);
@@ -326,6 +384,7 @@ static class SelfTest
         volume.Dispose();
         using (TwoRoomsVolume()) Walk();
         Audio.SetListener(ear, Vector3.UnitX, Vector3.UnitZ);
+        ForeignPaths(clip);
         PathLoad(clip);
         Audio.SetPaths(false);
         house.ForEach(p => p.Dispose());
