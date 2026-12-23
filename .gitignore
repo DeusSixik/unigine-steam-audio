@@ -5,3 +5,4 @@ native/build/
 .vs/
 .vscode/
 *.user
+dist/

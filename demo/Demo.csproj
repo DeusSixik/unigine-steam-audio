@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../RakeAudio/RakeAudio.csproj" />
+    <Compile Include="../plugin/data/steam_audio/api/*.cs" LinkBase="api" />
+    <None Include="../plugin/bin/*.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 </Project>

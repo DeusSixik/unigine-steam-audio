@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<asset version="2.22.0.0">
+	<guid>8973df88ce4008b2ad36b200c735cc0f9b962f56</guid>
+	<type>component</type>
+	<hash>989e78ed7b83a0a68f828480b9074ff3f47aae7723879e1e6cdfb462158bb324</hash>
+	<runtimes>
+		<runtime id="8973df88ce4008b2ad36b200c735cc0f9b962f56" name="Native.cs" link="0"/>
+		<runtime id="dbd002303c97e88ff8d69ba86e2bdc976ff644be" name="Native.prop" link="1"/>
+	</runtimes>
+</asset>

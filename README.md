@@ -11,17 +11,25 @@ Tested on UNIGINE 2.22 (single-precision coordinates), Windows x64, .NET 8.
 
 ## Installation
 
-Close the editor and run this from this folder:
+Download `SteamAudio.upackage` from the Releases page of this repository, then in UnigineEditor choose
+**Packages → Import Package**, select the file, and click **Import Package**. That's all: the editor builds the components
+and they appear in the list. Don't copy the `.upackage` into the project with a file manager, it won't be unpacked.
+
+To update, import the newer package and choose to replace the duplicates, both assets and files, instead of keeping the existing ones.
+
+<details>
+<summary>Without the package</summary>
+
+Close the editor and run this from the repository folder. The same command updates the plugin; any local edits to the
+plugin's files in `data/steam_audio` will be overwritten.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1 "D:\MyProject"
 ```
 
-The script copies three DLLs to `bin`, the components to `data/steam_audio`, and adds a reference to `RakeAudio.dll` in the `.csproj`.
-Updates are installed with the same command; any local edits to `data/steam_audio/*.cs` will be overwritten.
+</details>
 
-Then open the project in the editor, and the components will appear in the list. Ship `RakeAudio.dll`,
-`rake_audio.dll`, `phonon.dll`, and the `licenses` folder with your built game.
+Ship `rake_audio.dll`, `phonon.dll`, the `LICENSE` file, and the `licenses` folder with your built game. The package puts the last two into `docs/SteamAudio`.
 
 ## Quick start
 
@@ -61,26 +69,39 @@ almost 5 s. Keep it to 1500 points or fewer across all boxes; otherwise increase
 
 - `plugin/`: what gets installed into your project
 - `native/`: C++ sources for `rake_audio.dll`
-- `csharp/RakeAudio/`: C# wrapper, works without UNIGINE too
-- `csharp/Demo/`: demo and self-test
+- `plugin/data/steam_audio/api/`: C# wrapper, works without UNIGINE too
+- `demo/`: demo and self-test
 - `external/`: Steam Audio 4.8.1, miniaudio 0.11.26, stb_vorbis
 
 ## Building from source
 
-You need Visual Studio with C++, CMake 3.20+, and the .NET 8 SDK. Both build commands update the DLLs in `plugin/bin`.
+You need Visual Studio with C++, CMake 3.20+, and the .NET 8 SDK. The CMake build updates `rake_audio.dll` in `plugin/bin`.
 
 ```powershell
 cmake -S native -B native/build -A x64
 cmake --build native/build --config Release
-dotnet build csharp/Demo -c Release
+dotnet build demo -c Release
 ```
 
 Demo with headphones, and the self-test without them:
 
 ```powershell
-dotnet run --project csharp/Demo -c Release
-dotnet run --project csharp/Demo -c Release -- --selftest
+dotnet run --project demo -c Release
+dotnet run --project demo -c Release -- --selftest
 ```
+
+### Making the package
+
+UnigineEditor is the only tool that writes `.upackage` files:
+
+1. Install the plugin into an empty project with `install.ps1`, and copy `LICENSE` and `licenses` to `docs/SteamAudio` there.
+2. In the editor, right-click `data/steam_audio` in the Asset Browser and choose **Export As Package**.
+3. With **Add External Files**, add `bin/phonon.dll`, `bin/rake_audio.dll`, and `docs/SteamAudio`. Check that both DLLs are in the list.
+4. Click **Export Package**.
+
+## License
+
+MIT, see `LICENSE`.
 
 ## Third-party licenses
 

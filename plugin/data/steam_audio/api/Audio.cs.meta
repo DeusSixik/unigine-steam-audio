@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<asset version="2.22.0.0">
+	<guid>2652d34f1987d8bc16d244373ec3e6c799519ebd</guid>
+	<type>component</type>
+	<hash>1d4b91505a9623330cdf5275da4b954e13c6ebd86682d80021082b54e6c874f5</hash>
+	<runtimes>
+		<runtime id="2652d34f1987d8bc16d244373ec3e6c799519ebd" name="Audio.cs" link="0"/>
+		<runtime id="fc62bb5d3e590a08085c39056c9956e6a03a461b" name="Audio.prop" link="1"/>
+	</runtimes>
+</asset>

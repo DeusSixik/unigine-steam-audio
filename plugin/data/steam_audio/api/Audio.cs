@@ -1,4 +1,6 @@
+using System;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace RakeAudio;
 
@@ -49,10 +51,8 @@ public static class Audio
     public static float PathMilliseconds => Native.ra_paths_milliseconds();
 
     /// <summary>Writes interleaved stereo. Only works after Init with useDevice: false.</summary>
-    public static unsafe void Render(Span<float> stereo)
-    {
-        fixed (float* p = stereo) Native.ra_render(p, stereo.Length / 2);
-    }
+    public static void Render(Span<float> stereo) =>
+        Native.ra_render(ref MemoryMarshal.GetReference(stereo), stereo.Length / 2);
 }
 
 /// <summary>A sound file decoded into memory (OGG, WAV, MP3, FLAC). Stays loaded until <see cref="Audio.Shutdown"/>.</summary>
@@ -65,10 +65,8 @@ public sealed class AudioClip
     public AudioClip(string path, bool spatial = true) => Id = Native.Check(Native.ra_clip_load(path, spatial ? 1 : 0));
 
     /// <summary>Loads from the contents of a sound file, for engines that keep assets in packages.</summary>
-    public unsafe AudioClip(ReadOnlySpan<byte> file, bool spatial = true)
-    {
-        fixed (byte* p = file) Id = Native.Check(Native.ra_clip_load_memory(p, file.Length, spatial ? 1 : 0));
-    }
+    public AudioClip(ReadOnlySpan<byte> file, bool spatial = true) =>
+        Id = Native.Check(Native.ra_clip_load_memory(in MemoryMarshal.GetReference(file), file.Length, spatial ? 1 : 0));
 }
 
 public sealed class AudioSource : IDisposable
@@ -117,12 +115,11 @@ public sealed class AudioMesh : IDisposable
     /// <param name="movable">
     /// true for doors: paths are looked for as if the mesh was not there, and dropped while it blocks them.
     /// </param>
-    public unsafe AudioMesh(ReadOnlySpan<Vector3> vertices, ReadOnlySpan<int> indices,
+    public AudioMesh(ReadOnlySpan<Vector3> vertices, ReadOnlySpan<int> indices,
         AudioMaterial material = AudioMaterial.Generic, bool movable = false)
     {
-        fixed (Vector3* v = vertices)
-        fixed (int* i = indices)
-            id = Native.Check(Native.ra_mesh_add(v, vertices.Length, i, indices.Length / 3, (int)material, movable ? 1 : 0));
+        id = Native.Check(Native.ra_mesh_add(in MemoryMarshal.GetReference(vertices), vertices.Length,
+            in MemoryMarshal.GetReference(indices), indices.Length / 3, (int)material, movable ? 1 : 0));
     }
 
     public static AudioMesh Box(Vector3 min, Vector3 max, AudioMaterial material = AudioMaterial.Generic, bool movable = false)
