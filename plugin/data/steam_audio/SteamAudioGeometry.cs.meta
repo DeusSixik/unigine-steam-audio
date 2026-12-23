@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<asset version="2.22.0.0">
+	<guid>5fe1f3e315b5dc343b29ba566ce02ad2b1770f03</guid>
+	<type>component</type>
+	<hash>27214e5db217b6708d531664a6b16f8d710d2b7175578b82bd1dfa8ad34e47db</hash>
+	<runtimes>
+		<runtime id="5fe1f3e315b5dc343b29ba566ce02ad2b1770f03" name="SteamAudioGeometry.cs" link="0"/>
+		<runtime id="9c5864ad23573057818c66769d5611a43c7551c6" name="SteamAudioGeometry.prop" link="1" type="4"/>
+	</runtimes>
+</asset>

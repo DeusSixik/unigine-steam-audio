@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<asset version="2.22.0.0">
+	<guid>8ced4567be8175643f0419581d03d6a51789d1a8</guid>
+	<type>component</type>
+	<hash>366fff566a88bc523d7b51e3d2fa110a2f9a045ef5d628f51948378dd755b7e7</hash>
+	<runtimes>
+		<runtime id="8ced4567be8175643f0419581d03d6a51789d1a8" name="SteamAudioSource.cs" link="0"/>
+		<runtime id="e6121691e4186c74a4e19bec145ac0f54ed0c9f1" name="SteamAudioSource.prop" link="1" type="4"/>
+	</runtimes>
+</asset>

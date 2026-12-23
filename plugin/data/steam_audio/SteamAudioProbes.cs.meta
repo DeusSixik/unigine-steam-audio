@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<asset version="2.22.0.0">
+	<guid>2cfd784b3a3afe661a8c0ba68074ab7c0962166f</guid>
+	<type>component</type>
+	<hash>215135cb548b8a78994a68dee1b2dc64ba563604cc24aebc590212629996e469</hash>
+	<runtimes>
+		<runtime id="2cfd784b3a3afe661a8c0ba68074ab7c0962166f" name="SteamAudioProbes.cs" link="0"/>
+		<runtime id="2b6ae77d15f57ca1e649e37e505d5412fc315102" name="SteamAudioProbes.prop" link="1" type="4"/>
+	</runtimes>
+</asset>

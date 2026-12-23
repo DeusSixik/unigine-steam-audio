@@ -1,0 +1,7 @@
+bin/
+obj/
+!plugin/bin/
+native/build/
+.vs/
+.vscode/
+*.user
